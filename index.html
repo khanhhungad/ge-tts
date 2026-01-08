@@ -2,42 +2,50 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gemini TTS Tool</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-50 p-4 md:p-8">
-    <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-lg p-6">
-        <h1 class="text-2xl font-bold text-blue-600 mb-6">🔊 Gemini TTS Tool</h1>
-        
-        <div class="mb-4">
-            <label class="block font-semibold mb-2">🔑 API Key</label>
-            <input type="password" id="apiKey" class="w-full p-2 border rounded" placeholder="Dán API Key từ Google AI Studio">
-        </div>
+<body class="bg-gray-100 p-4 min-h-screen flex items-center">
+    <div class="max-w-xl mx-auto bg-white p-8 rounded-3xl shadow-xl w-full">
+        <h1 class="text-3xl font-extrabold text-blue-600 mb-6 flex items-center gap-2">
+            🔊 Gemini TTS
+        </h1>
 
-        <div class="grid grid-cols-2 gap-4 mb-4">
+        <div class="space-y-4">
             <div>
-                <label class="block font-semibold mb-2">🎙️ Giọng đọc</label>
-                <select id="voice" class="w-full p-2 border rounded">
-                    <option value="Puck">Puck (Nam)</option>
-                    <option value="Charon">Charon (Nam)</option>
-                    <option value="Kore">Kore (Nam)</option>
-                    <option value="Aoede">Aoede (Nữ)</option>
-                </select>
+                <label class="block text-sm font-bold text-gray-700 mb-1">🔑 API Key</label>
+                <input type="password" id="apiKey" class="w-full p-3 border-2 border-gray-200 rounded-xl focus:border-blue-500 outline-none transition" placeholder="Dán API Key từ Google AI Studio">
             </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">🎙️ Giọng đọc</label>
+                    <select id="voice" class="w-full p-3 border-2 border-gray-200 rounded-xl outline-none">
+                        <option value="Puck">Puck (Nam)</option>
+                        <option value="Charon">Charon (Nam)</option>
+                        <option value="Kore">Kore (Nam)</option>
+                        <option value="Aoede">Aoede (Nữ)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">⚡ Tốc độ</label>
+                    <input type="range" id="speed" min="0.5" max="2" step="0.1" value="1" class="w-full mt-4">
+                </div>
+            </div>
+
             <div>
-                <label class="block font-semibold mb-2">⚡ Tốc độ</label>
-                <input type="range" id="speed" min="0.5" max="2" step="0.1" value="1" class="w-full">
+                <label class="block text-sm font-bold text-gray-700 mb-1">📝 Nội dung</label>
+                <textarea id="inputText" class="w-full p-3 border-2 border-gray-200 rounded-xl h-40 outline-none focus:border-blue-500 transition" placeholder="Nhập văn bản tiếng Việt..."></textarea>
             </div>
-        </div>
 
-        <textarea id="inputText" class="w-full p-2 border rounded h-40 mb-4" placeholder="Nhập văn bản..."></textarea>
+            <button onclick="generateSpeech()" id="btnRun" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg transition-all active:scale-95">
+                Tạo Âm Thanh
+            </button>
 
-        <button onclick="generateSpeech()" id="btnRun" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg">
-            Tạo Âm Thanh
-        </button>
-
-        <div id="audioContainer" class="mt-6 hidden">
-            <audio id="audioPlayer" controls class="w-full"></audio>
+            <div id="audioContainer" class="mt-6 hidden animate-bounce-in">
+                <audio id="audioPlayer" controls class="w-full rounded-lg"></audio>
+            </div>
         </div>
     </div>
 
@@ -48,13 +56,13 @@
             const voice = document.getElementById('voice').value;
             const btn = document.getElementById('btnRun');
 
-            if (!key || !text) return alert("Vui lòng điền đủ thông tin!");
+            if (!key || !text) return alert("Vui lòng nhập đầy đủ API Key và văn bản!");
 
-            btn.innerText = "Đang xử lý...";
+            btn.innerText = "🚀 Đang xử lý...";
             btn.disabled = true;
 
             try {
-                // Sử dụng model gemini-1.5-flash (ổn định hơn cho TTS hiện tại)
+                // Sử dụng endpoint chuẩn v1beta cho Gemini 1.5 Flash
                 const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`;
                 
                 const response = await fetch(url, {
@@ -63,9 +71,13 @@
                     body: JSON.stringify({
                         contents: [{ parts: [{ text: text }] }],
                         generationConfig: {
-                            response_mime_type: "audio/wav",
+                            responseMimeType: "audio/wav",
                             speechConfig: {
-                                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+                                voiceConfig: {
+                                    prebuiltVoiceConfig: {
+                                        voiceName: voice
+                                    }
+                                }
                             }
                         }
                     })
@@ -73,15 +85,23 @@
 
                 const data = await response.json();
                 
-                if (data.candidates && data.candidates[0].content.parts[0].inlineData) {
-                    const audioBase64 = data.candidates[0].content.parts[0].inlineData.data;
+                if (data.error) {
+                    throw new Error(data.error.message);
+                }
+
+                // Kiểm tra và trích xuất dữ liệu âm thanh Base64
+                const audioData = data.candidates[0].content.parts.find(p => p.inlineData);
+                
+                if (audioData) {
+                    const audioBase64 = audioData.inlineData.data;
                     const audioPlayer = document.getElementById('audioPlayer');
                     audioPlayer.src = `data:audio/wav;base64,${audioBase64}`;
                     document.getElementById('audioContainer').classList.remove('hidden');
                     audioPlayer.play();
                 } else {
-                    throw new Error(data.error ? data.error.message : "Cấu trúc phản hồi không hợp lệ");
+                    throw new Error("Không tìm thấy dữ liệu âm thanh. Hãy thử văn bản ngắn hơn hoặc kiểm tra lại Key.");
                 }
+
             } catch (e) {
                 alert("Lỗi: " + e.message);
                 console.error(e);
