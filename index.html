@@ -4,18 +4,14 @@
     <meta charset="UTF-8">
     <title>Gemini TTS Tool</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body { background-color: #f8f9fa; }
-        .card { background: white; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-    </style>
 </head>
-<body class="p-4 md:p-8">
-    <div class="max-w-2xl mx-auto card p-6">
+<body class="bg-gray-50 p-4 md:p-8">
+    <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-lg p-6">
         <h1 class="text-2xl font-bold text-blue-600 mb-6">🔊 Gemini TTS Tool</h1>
         
         <div class="mb-4">
-            <label class="block font-semibold mb-2">🔑 Cấu hình API Key</label>
-            <input type="password" id="apiKey" class="w-full p-2 border rounded" placeholder="Nhập API Key từ Google AI Studio">
+            <label class="block font-semibold mb-2">🔑 API Key</label>
+            <input type="password" id="apiKey" class="w-full p-2 border rounded" placeholder="Dán API Key từ Google AI Studio">
         </div>
 
         <div class="grid grid-cols-2 gap-4 mb-4">
@@ -34,17 +30,14 @@
             </div>
         </div>
 
-        <div class="mb-4">
-            <label class="block font-semibold mb-2">📝 Nhập văn bản</label>
-            <textarea id="inputText" class="w-full p-2 border rounded h-40" placeholder="Nhập nội dung cần đọc..."></textarea>
-        </div>
+        <textarea id="inputText" class="w-full p-2 border rounded h-40 mb-4" placeholder="Nhập văn bản..."></textarea>
 
-        <button onclick="generateSpeech()" id="btnRun" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition">
+        <button onclick="generateSpeech()" id="btnRun" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg">
             Tạo Âm Thanh
         </button>
 
-        <div id="audioContainer" class="mt-6 hidden text-center">
-            <audio id="audioPlayer" controls class="mx-auto w-full"></audio>
+        <div id="audioContainer" class="mt-6 hidden">
+            <audio id="audioPlayer" controls class="w-full"></audio>
         </div>
     </div>
 
@@ -55,13 +48,15 @@
             const voice = document.getElementById('voice').value;
             const btn = document.getElementById('btnRun');
 
-            if (!key || !text) return alert("Vui lòng nhập đủ Key và nội dung!");
+            if (!key || !text) return alert("Vui lòng điền đủ thông tin!");
 
             btn.innerText = "Đang xử lý...";
             btn.disabled = true;
 
             try {
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`;
+                // Sử dụng model gemini-1.5-flash (ổn định hơn cho TTS hiện tại)
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`;
+                
                 const response = await fetch(url, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -77,14 +72,19 @@
                 });
 
                 const data = await response.json();
-                const audioBase64 = data.candidates[0].content.parts[0].inlineData.data;
                 
-                const audioPlayer = document.getElementById('audioPlayer');
-                audioPlayer.src = `data:audio/wav;base64,${audioBase64}`;
-                document.getElementById('audioContainer').classList.remove('hidden');
-                audioPlayer.play();
+                if (data.candidates && data.candidates[0].content.parts[0].inlineData) {
+                    const audioBase64 = data.candidates[0].content.parts[0].inlineData.data;
+                    const audioPlayer = document.getElementById('audioPlayer');
+                    audioPlayer.src = `data:audio/wav;base64,${audioBase64}`;
+                    document.getElementById('audioContainer').classList.remove('hidden');
+                    audioPlayer.play();
+                } else {
+                    throw new Error(data.error ? data.error.message : "Cấu trúc phản hồi không hợp lệ");
+                }
             } catch (e) {
                 alert("Lỗi: " + e.message);
+                console.error(e);
             } finally {
                 btn.innerText = "Tạo Âm Thanh";
                 btn.disabled = false;
